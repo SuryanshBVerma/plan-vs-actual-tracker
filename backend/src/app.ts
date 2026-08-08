@@ -30,6 +30,8 @@ import { createPlansRouter } from './interfaces/http/routes/plans.routes';
 import { createActualsRouter } from './interfaces/http/routes/actuals.routes';
 import { createLocksRouter } from './interfaces/http/routes/locks.routes';
 import { createReportRouter } from './interfaces/http/routes/report.routes';
+import mongoose from 'mongoose';
+import { connectDatabase } from './infrastructure/database';
 
 export interface AppDependencies {
   users?: UserRepository;
@@ -74,6 +76,26 @@ export const createApp = (dependencies: AppDependencies = {}) => {
     response.json({ status: 'ok' });
   });
 
+  app.get('/', (_request, response) => {
+    response.json({ service: 'plan-vs-actual-tracker', status: 'ok' });
+  });
+
+  let databaseConnection: Promise<void> | undefined;
+  const ensureDatabase = async () => {
+    if (!process.env.MONGO_URI || mongoose.connection.readyState === 1) return;
+    databaseConnection ??= connectDatabase(process.env.MONGO_URI);
+    await databaseConnection;
+  };
+
+  app.use(async (_request, _response, next) => {
+    try {
+      await ensureDatabase();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.use('/api/auth', createAuthRouter(signup, login));
   app.use('/api', requireAuth(tokenService));
 
@@ -108,3 +130,5 @@ export const createApp = (dependencies: AppDependencies = {}) => {
 
   return app;
 };
+
+export default createApp();
