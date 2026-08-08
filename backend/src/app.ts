@@ -13,10 +13,12 @@ import { CategoryRepository, PlanRepository } from './application/category-plan-
 import { ActualRepository } from './application/actual-ports';
 import { AuditLogRepository, LockRepository } from './application/lock-ports';
 import { LockPeriodUseCase, UnlockPeriodUseCase } from './application/use-cases/LockPeriodUseCases';
+import { GenerateReportUseCase } from './application/use-cases/GenerateReportUseCase';
 import { ImportActualsCsvUseCase, ListActualsUseCase, LogActualUseCase } from './application/use-cases/ActualUseCases';
 import { CreateCategoryUseCase, ListCategoriesUseCase } from './application/use-cases/CategoryUseCases';
 import { CreatePlanUseCase, ListPlansUseCase, UpdatePlanUseCase } from './application/use-cases/PlanUseCases';
 import { LockPolicy } from './domain/services/LockPolicy';
+import { VarianceCalculator } from './domain/services/VarianceCalculator';
 import { MongoCategoryRepository } from './infrastructure/repositories/MongoCategoryRepository';
 import { MongoPlanRepository } from './infrastructure/repositories/MongoPlanRepository';
 import { MongoActualRepository } from './infrastructure/repositories/MongoActualRepository';
@@ -27,6 +29,7 @@ import { createCategoriesRouter } from './interfaces/http/routes/categories.rout
 import { createPlansRouter } from './interfaces/http/routes/plans.routes';
 import { createActualsRouter } from './interfaces/http/routes/actuals.routes';
 import { createLocksRouter } from './interfaces/http/routes/locks.routes';
+import { createReportRouter } from './interfaces/http/routes/report.routes';
 
 export interface AppDependencies {
   users?: UserRepository;
@@ -62,6 +65,7 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   const importActuals = new ImportActualsCsvUseCase(categories, actuals, lockPolicy);
   const lockPeriod = new LockPeriodUseCase(locks, auditLogs);
   const unlockPeriod = new UnlockPeriodUseCase(locks, auditLogs);
+  const generateReport = new GenerateReportUseCase(categories, plans, actuals, new VarianceCalculator());
 
   app.use(cors());
   app.use(express.json());
@@ -77,6 +81,7 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   app.use('/api/plans', createPlansRouter(createPlan, listPlans, updatePlan));
   app.use('/api/actuals', createActualsRouter(logActual, listActuals, importActuals));
   app.use('/api/locks', createLocksRouter(lockPeriod, unlockPeriod));
+  app.use('/api/report', createReportRouter(generateReport));
 
   app.get('/api/me', (request, response) => {
     response.json({ userId: request.userId });
