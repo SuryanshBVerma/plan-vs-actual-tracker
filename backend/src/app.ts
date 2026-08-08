@@ -11,6 +11,8 @@ import { createAuthRouter } from './interfaces/http/routes/auth.routes';
 import { UserRepository } from './application/ports';
 import { CategoryRepository, PlanRepository } from './application/category-plan-ports';
 import { ActualRepository } from './application/actual-ports';
+import { AuditLogRepository, LockRepository } from './application/lock-ports';
+import { LockPeriodUseCase, UnlockPeriodUseCase } from './application/use-cases/LockPeriodUseCases';
 import { ImportActualsCsvUseCase, ListActualsUseCase, LogActualUseCase } from './application/use-cases/ActualUseCases';
 import { CreateCategoryUseCase, ListCategoriesUseCase } from './application/use-cases/CategoryUseCases';
 import { CreatePlanUseCase, ListPlansUseCase, UpdatePlanUseCase } from './application/use-cases/PlanUseCases';
@@ -18,16 +20,21 @@ import { LockPolicy } from './domain/services/LockPolicy';
 import { MongoCategoryRepository } from './infrastructure/repositories/MongoCategoryRepository';
 import { MongoPlanRepository } from './infrastructure/repositories/MongoPlanRepository';
 import { MongoActualRepository } from './infrastructure/repositories/MongoActualRepository';
-import { ActualModel, CategoryModel, PlanModel } from './infrastructure/repositories/models';
+import { MongoAuditLogRepository } from './infrastructure/repositories/MongoAuditLogRepository';
+import { MongoLockRepository } from './infrastructure/repositories/MongoLockRepository';
+import { ActualModel, AuditLogModel, CategoryModel, LockedPeriodModel, PlanModel } from './infrastructure/repositories/models';
 import { createCategoriesRouter } from './interfaces/http/routes/categories.routes';
 import { createPlansRouter } from './interfaces/http/routes/plans.routes';
 import { createActualsRouter } from './interfaces/http/routes/actuals.routes';
+import { createLocksRouter } from './interfaces/http/routes/locks.routes';
 
 export interface AppDependencies {
   users?: UserRepository;
   categories?: CategoryRepository;
   plans?: PlanRepository;
   actuals?: ActualRepository;
+  locks?: LockRepository;
+  auditLogs?: AuditLogRepository;
   lockPolicy?: LockPolicy;
   jwtSecret?: string;
 }
@@ -38,7 +45,9 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   const categories = dependencies.categories ?? new MongoCategoryRepository(CategoryModel);
   const plans = dependencies.plans ?? new MongoPlanRepository(PlanModel);
   const actuals = dependencies.actuals ?? new MongoActualRepository(ActualModel);
-  const lockPolicy = dependencies.lockPolicy ?? new LockPolicy({ isLocked: async () => false });
+  const locks = dependencies.locks ?? new MongoLockRepository(LockedPeriodModel);
+  const auditLogs = dependencies.auditLogs ?? new MongoAuditLogRepository(AuditLogModel);
+  const lockPolicy = dependencies.lockPolicy ?? new LockPolicy({ isLocked: async (userId, month) => Boolean(await locks.find(userId, month)) });
   const passwordHasher = new BcryptPasswordHasher();
   const tokenService = new JwtTokenService(dependencies.jwtSecret ?? process.env.JWT_SECRET ?? 'dev-secret');
   const signup = new SignupUseCase(users, passwordHasher, tokenService);
@@ -51,6 +60,8 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   const logActual = new LogActualUseCase(categories, actuals, lockPolicy);
   const listActuals = new ListActualsUseCase(actuals);
   const importActuals = new ImportActualsCsvUseCase(categories, actuals, lockPolicy);
+  const lockPeriod = new LockPeriodUseCase(locks, auditLogs);
+  const unlockPeriod = new UnlockPeriodUseCase(locks, auditLogs);
 
   app.use(cors());
   app.use(express.json());
@@ -65,6 +76,7 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   app.use('/api/categories', createCategoriesRouter(createCategory, listCategories));
   app.use('/api/plans', createPlansRouter(createPlan, listPlans, updatePlan));
   app.use('/api/actuals', createActualsRouter(logActual, listActuals, importActuals));
+  app.use('/api/locks', createLocksRouter(lockPeriod, unlockPeriod));
 
   app.get('/api/me', (request, response) => {
     response.json({ userId: request.userId });

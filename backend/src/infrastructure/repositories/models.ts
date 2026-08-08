@@ -42,3 +42,23 @@ actualSchema.index({ userId: 1, categoryId: 1, month: 1 });
 actualSchema.index({ userId: 1, importHash: 1 }, { unique: true, sparse: true });
 
 export const ActualModel = model('Actual', actualSchema);
+
+const lockedPeriodSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  month: { type: String, required: true },
+  lockedAt: { type: Date, required: true },
+  lockedBy: { type: Schema.Types.ObjectId, required: true, ref: 'User' },
+});
+lockedPeriodSchema.index({ userId: 1, month: 1 }, { unique: true });
+
+const auditLogSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  action: { type: String, enum: ['period_locked', 'period_unlocked'], required: true },
+  targetMonth: { type: String, required: true },
+  actorId: { type: Schema.Types.ObjectId, required: true },
+  timestamp: { type: Date, required: true },
+});
+auditLogSchema.index({ userId: 1, timestamp: -1 });
+
+export const LockedPeriodModel = model('LockedPeriod', lockedPeriodSchema);
+export const AuditLogModel = model('AuditLog', auditLogSchema);
