@@ -56,21 +56,21 @@ describe('category and plan routes', () => {
 
   async function signup(email: string) {
     const response = await request(app).post('/api/auth/signup').send({ email, password: 'password123' });
-    return response.body.token as string;
+    return response.headers.authorization as string;
   }
 
   test('creates and lists only the current user categories', async () => {
     const token = await signup('owner@example.com');
-    await request(app).post('/api/categories').set('Authorization', `Bearer ${token}`).send({ name: 'Marketing' });
-    const response = await request(app).get('/api/categories').set('Authorization', `Bearer ${token}`);
+    await request(app).post('/api/categories').set('Authorization', token).send({ name: 'Marketing' });
+    const response = await request(app).get('/api/categories').set('Authorization', token);
     expect(response.status).toBe(200);
     expect(response.body).toHaveLength(1);
   });
 
   test('rejects invalid month with a specific 400 response', async () => {
     const token = await signup('month@example.com');
-    const category = await request(app).post('/api/categories').set('Authorization', `Bearer ${token}`).send({ name: 'Payroll' });
-    const response = await request(app).post('/api/plans').set('Authorization', `Bearer ${token}`).send({ categoryId: category.body.id, month: 'January', targetAmount: 100 });
+    const category = await request(app).post('/api/categories').set('Authorization', token).send({ name: 'Payroll' });
+    const response = await request(app).post('/api/plans').set('Authorization', token).send({ categoryId: category.body.id, month: 'January', targetAmount: 100 });
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('YYYY-MM');
   });
@@ -78,16 +78,16 @@ describe('category and plan routes', () => {
   test('does not allow a plan for another user category', async () => {
     const ownerToken = await signup('category-owner@example.com');
     const otherToken = await signup('other-owner@example.com');
-    const category = await request(app).post('/api/categories').set('Authorization', `Bearer ${ownerToken}`).send({ name: 'Private' });
-    const response = await request(app).post('/api/plans').set('Authorization', `Bearer ${otherToken}`).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
+    const category = await request(app).post('/api/categories').set('Authorization', ownerToken).send({ name: 'Private' });
+    const response = await request(app).post('/api/plans').set('Authorization', otherToken).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
     expect(response.status).toBe(404);
   });
 
   test('rejects a plan update for a locked month', async () => {
     const token = await signup('locked@example.com');
-    const category = await request(app).post('/api/categories').set('Authorization', `Bearer ${token}`).send({ name: 'Locked' });
-    const plan = await request(app).post('/api/plans').set('Authorization', `Bearer ${token}`).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
-    const response = await request(app).put(`/api/plans/${plan.body.id}`).set('Authorization', `Bearer ${token}`).send({ categoryId: category.body.id, month: '2026-02', targetAmount: 200 });
+    const category = await request(app).post('/api/categories').set('Authorization', token).send({ name: 'Locked' });
+    const plan = await request(app).post('/api/plans').set('Authorization', token).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
+    const response = await request(app).put(`/api/plans/${plan.body.id}`).set('Authorization', token).send({ categoryId: category.body.id, month: '2026-02', targetAmount: 200 });
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('PERIOD_LOCKED');
   });

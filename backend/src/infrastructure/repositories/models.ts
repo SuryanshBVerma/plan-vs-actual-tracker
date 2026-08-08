@@ -39,7 +39,10 @@ const actualSchema = new Schema({
   createdAt: { type: Date, required: true },
 });
 actualSchema.index({ userId: 1, categoryId: 1, month: 1 });
-actualSchema.index({ userId: 1, importHash: 1 }, { unique: true, sparse: true });
+actualSchema.index(
+  { userId: 1, importHash: 1 },
+  { unique: true, partialFilterExpression: { importHash: { $exists: true } } },
+);
 
 export const ActualModel = model('Actual', actualSchema);
 

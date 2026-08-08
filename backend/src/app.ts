@@ -67,7 +67,7 @@ export const createApp = (dependencies: AppDependencies = {}) => {
   const unlockPeriod = new UnlockPeriodUseCase(locks, auditLogs);
   const generateReport = new GenerateReportUseCase(categories, plans, actuals, new VarianceCalculator());
 
-  app.use(cors());
+  app.use(cors({ exposedHeaders: ['Authorization'] }));
   app.use(express.json());
 
   app.get('/health', (_request, response) => {

@@ -27,7 +27,8 @@ describe('authentication routes', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.user.email).toBe('user@example.com');
-    expect(response.body.token).toEqual(expect.any(String));
+    expect(response.body.token).toBeUndefined();
+    expect(response.headers.authorization).toMatch(/^Bearer .+$/);
   });
 
   test('duplicate email returns 409', async () => {
@@ -57,7 +58,7 @@ describe('authentication routes', () => {
       .send({ email: 'user@example.com', password: 'password123' });
     const authorized = await request(app)
       .get('/api/me')
-      .set('Authorization', `Bearer ${login.body.token}`);
+      .set('Authorization', login.headers.authorization);
 
     expect(authorized.status).toBe(200);
     expect(authorized.body.userId).toBe('user-1');

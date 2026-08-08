@@ -2,7 +2,7 @@ import { ActualRepository } from '../../src/application/actual-ports';
 import { CategoryRepository } from '../../src/application/category-plan-ports';
 import { Actual } from '../../src/domain/entities/Actual';
 import { Category } from '../../src/domain/entities/Category';
-import { ImportActualsCsvUseCase } from '../../src/application/use-cases/ActualUseCases';
+import { ImportActualsCsvUseCase, LogActualUseCase } from '../../src/application/use-cases/ActualUseCases';
 import { LockPolicy } from '../../src/domain/services/LockPolicy';
 
 class Categories implements CategoryRepository {
@@ -42,5 +42,16 @@ describe('ImportActualsCsvUseCase', () => {
 
     await useCase.execute('user-1', csv);
     await expect(useCase.execute('user-1', csv)).resolves.toEqual({ imported: 0, skipped: 1, errors: [] });
+  });
+});
+
+test('manual actual entries do not require or reuse an import hash', async () => {
+  const actuals = new Actuals();
+  const useCase = new LogActualUseCase(new Categories(), actuals, new LockPolicy({ isLocked: async () => false }));
+
+  await useCase.execute('user-1', 'category-1', '2026-01', 4800);
+  await expect(useCase.execute('user-1', 'category-1', '2026-01', 1200)).resolves.toMatchObject({
+    amount: 1200,
+    source: 'manual',
   });
 });

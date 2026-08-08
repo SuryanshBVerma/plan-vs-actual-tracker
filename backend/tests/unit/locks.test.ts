@@ -41,12 +41,12 @@ test('lock API blocks a direct plan update and records an audit event', async ()
   const audit = new Audit();
   const app = createApp({ users: new Users(), categories: new Categories(), plans: new Plans(), locks: new Locks(), auditLogs: audit });
   const signup = await request(app).post('/api/auth/signup').send({ email: 'lock@example.com', password: 'password123' });
-  const token = signup.body.token;
-  const category = await request(app).post('/api/categories').set('Authorization', `Bearer ${token}`).send({ name: 'Marketing' });
-  const plan = await request(app).post('/api/plans').set('Authorization', `Bearer ${token}`).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
+  const token = signup.headers.authorization;
+  const category = await request(app).post('/api/categories').set('Authorization', token).send({ name: 'Marketing' });
+  const plan = await request(app).post('/api/plans').set('Authorization', token).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 100 });
 
-  expect((await request(app).post('/api/locks').set('Authorization', `Bearer ${token}`).send({ month: '2026-01' })).status).toBe(201);
-  const update = await request(app).put(`/api/plans/${plan.body.id}`).set('Authorization', `Bearer ${token}`).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 200 });
+  expect((await request(app).post('/api/locks').set('Authorization', token).send({ month: '2026-01' })).status).toBe(201);
+  const update = await request(app).put(`/api/plans/${plan.body.id}`).set('Authorization', token).send({ categoryId: category.body.id, month: '2026-01', targetAmount: 200 });
 
   expect(update.status).toBe(409);
   expect(update.body.code).toBe('PERIOD_LOCKED');

@@ -10,7 +10,10 @@ export class MongoActualRepository implements ActualRepository {
       const document = await this.model.create({ ...input, createdAt: new Date() });
       return this.toActual(document.toObject());
     } catch (error) {
-      if ((error as { code?: number }).code === 11000) throw Object.assign(new Error('Actual already imported'), { code: 'DUPLICATE' });
+      if ((error as { code?: number }).code === 11000) {
+        const message = input.importHash ? 'Actual already imported' : 'Actual already exists';
+        throw Object.assign(new Error(message), { code: 'DUPLICATE' });
+      }
       throw error;
     }
   }

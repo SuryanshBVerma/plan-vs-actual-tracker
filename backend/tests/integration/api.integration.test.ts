@@ -14,5 +14,5 @@ test('health stays public while the API requires authentication', async () => {
   expect((await request(app).get('/health')).status).toBe(200);
   expect((await request(app).get('/api/me')).status).toBe(401);
   const signup = await request(app).post('/api/auth/signup').send({ email: 'integration@example.com', password: 'password123' });
-  expect((await request(app).get('/api/me').set('Authorization', `Bearer ${signup.body.token}`)).body.userId).toBe('integration-user');
+  expect((await request(app).get('/api/me').set('Authorization', signup.headers.authorization)).body.userId).toBe('integration-user');
 });

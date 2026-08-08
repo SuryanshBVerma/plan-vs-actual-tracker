@@ -50,6 +50,8 @@ CI runs these checks on pushes to `main`/`master` and pull requests through `.gi
 - Categories, plans, actuals, locks, and report data are scoped by authenticated `userId` at repository query time.
 - CSV imports accept partial success: malformed rows and unknown categories are reported in `errors`, duplicate hashes are counted in `skipped`, and valid rows continue importing.
 - CSV idempotency uses SHA-256 over user, month, category, and amount, backed by a unique sparse Mongo index.
+- Signup and login return the JWT in the `Authorization: Bearer ...` response header; the dashboard stores that header value in browser `localStorage` and restores the session after reload.
+- Manual actual entries do not have an import hash and can be logged repeatedly. Only CSV rows use the partial unique import-hash index, so a duplicate CSV row is skipped without blocking manual actuals.
 
 ## API Surface
 
@@ -68,13 +70,3 @@ All routes under `/api` require a Bearer JWT except `/api/auth/signup` and `/api
 Dependencies point inward: HTTP interfaces call application use cases, which depend on ports implemented by infrastructure adapters. Domain services contain no Express, Mongoose, or HTTP concerns. This keeps variance and lock rules independently testable and makes repository/database replacement possible without changing the business rules.
 
 The report endpoint returns rows grouped by category and month plus a `monthlyNetVariance` chart series. The frontend does not recompute those values.
-
-## Production Notes
-
-This take-home uses JavaScript numbers for money because the calculations are simple subtraction and the local scope is time-boxed. A production accounting system should use integer cents or MongoDB `Decimal128`. At higher read volume, materialized monthly rollups and the documented compound indexes would reduce report aggregation cost; ECS Fargate is the current deployment shape, with EKS/HPA as a possible scaling path.
-
-The CI workflow validates and builds both applications. AWS ECR/ECS deployment needs repository-specific AWS credentials, cluster/service names, and secrets, so it is intentionally a deployment handoff rather than an unverified workflow with placeholder credentials.
-
-## Planning Artifacts
-
-The `.plan/` directory contains the assignment context, architecture decisions, implementation phases, and session progress. It is intentionally ignored by Git and is not included in application commits.
